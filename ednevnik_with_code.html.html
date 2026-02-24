@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School E-Diary with Registration Code</title>
+<style>
+body { font-family: Arial; background:#f4f6f9; margin:0; }
+header{ background:#1f3c88; color:white; padding:15px; text-align:center; font-size:22px; font-weight:bold;}
+.container{ max-width:900px; margin:20px auto; background:white; padding:20px; border-radius:8px; box-shadow:0 0 10px rgba(0,0,0,0.1);}
+input, select{ padding:8px; margin:5px; width:90%; }
+button{ padding:8px 15px; background:#1f3c88; color:white; border:none; cursor:pointer;}
+button:hover{ background:#162d63; }
+.hidden{ display:none; }
+table{ width:100%; border-collapse: collapse; margin-top:10px;}
+th, td{ border:1px solid #ccc; padding:8px; text-align:center;}
+th{ background:#1f3c88; color:white;}
+</style>
+</head>
+<body>
+
+<header>Е-Дневник – Registration Code</header>
+
+<div class="container" id="authBox">
+<h3>Регистрација</h3>
+<input type="text" id="regUser" placeholder="Корисничко име">
+<input type="password" id="regPass" placeholder="Лозинка">
+<select id="regRole">
+<option value="">Избери улога</option>
+<option value="admin">Администратор</option>
+<option value="teacher">Наставник</option>
+<option value="classRep">Претседател на одделение</option>
+<option value="student">Ученик</option>
+</select>
+<input type="text" id="regClass" placeholder="Оддел (на пример: 5-А)">
+<select id="regSchool">
+<option value="">Избери училиште</option>
+<option>ОУ Невена Георгиева – Дуња</option>
+<option>ОУ Кочо Рацин</option>
+<option>СОУ Орце Николов</option>
+</select>
+<input type="text" id="roleCode" placeholder="Код за регистрација за админ/наставник/претседател">
+<button onclick="register()">Регистрирај се</button>
+<hr>
+<h3>Најава</h3>
+<input type="text" id="loginUser" placeholder="Корисничко име">
+<input type="password" id="loginPass" placeholder="Лозинка">
+<button onclick="login()">Најави се</button>
+<p id="msg" style="color:red;"></p>
+</div>
+
+<div class="container hidden" id="adminPanel">
+<h3>Администраторски Панел</h3>
+<h4>Сите корисници</h4>
+<table id="usersTable">
+<tr><th>Корисничко име</th><th>Улога</th><th>Оддел</th><th>Училиште</th><th>Бриши</th></tr>
+</table>
+<button onclick="logout()">Одјави се</button>
+</div>
+
+<div class="container hidden" id="teacherPanel">
+<h3>Наставнички Панел</h3>
+<input type="text" id="studentName" placeholder="Корисничко име на ученик">
+<input type="text" id="subject" placeholder="Предмет">
+<input type="number" id="grade" min="1" max="5" placeholder="Оценка">
+<input type="number" id="absence" min="0" placeholder="Изостаноци">
+<button onclick="addGrade()">Внеси</button>
+<button onclick="logout()">Одјави се</button>
+</div>
+
+<div class="container hidden" id="classRepPanel">
+<h3>Панел за претседател на одделение</h3>
+<h4>Ученици од вашиот оддел</h4>
+<table id="classRepTable">
+<tr><th>Корисничко име</th><th>Предмет</th><th>Оценка</th><th>Изостаноци</th></tr>
+</table>
+<h4>Внеси изостаноци</h4>
+<input type="text" id="classRepStudent" placeholder="Корисничко име на ученик">
+<input type="number" id="classRepAbsence" min="0" placeholder="Изостаноци">
+<button onclick="addAbsenceByRep()">Внеси изостаноци</button>
+<button onclick="logout()">Одјави се</button>
+</div>
+
+<div class="container hidden" id="studentPanel">
+<h3>Мои Податоци</h3>
+<table id="studentTable">
+<tr><th>Предмет</th><th>Оценка</th><th>Изостаноци</th></tr>
+</table>
+<h4 id="average"></h4>
+<button onclick="logout()">Одјави се</button>
+</div>
+
+<script>
+let currentUser=null;
+const registrationCode = "2026+2015=5a2026";
+
+// Регистрација
+function register(){
+    let username = regUser.value.trim();
+    let password = regPass.value;
+    let role = regRole.value;
+    let school = regSchool.value;
+    let className = regClass.value.trim();
+    let code = roleCode.value.trim();
+
+    if(!username||!password||!role||!school){
+        alert("Пополнете ги сите полиња!");
+        return;
+    }
+
+    // Проверка на код само за админ, наставник и претседател
+    if(role==="admin"||role==="teacher"||role==="classRep"){
+        if(code!==registrationCode){
+            alert("Погрешен код за регистрација!");
+            return;
+        } else {
+            alert("Успешна регистрација! (Локално) - За тест, ќе се испрати порака на markosimonovski74@gmail.com");
+        }
+    }
+
+    if(localStorage.getItem("user_"+username)){
+        alert("Корисник со тоа име веќе постои!");
+        return;
+    }
+
+    let user={username,password,role,school,className};
+    localStorage.setItem("user_"+username,JSON.stringify(user));
+    alert("Регистриран успешно!");
+}
+
+// Најава
+function login(){
+    let username = loginUser.value.trim();
+    let password = loginPass.value;
+    let user = JSON.parse(localStorage.getItem("user_"+username));
+
+    if(user && user.password === password){
+        currentUser = user;
+        authBox.classList.add("hidden");
+
+        if(user.role==="admin"){
+            loadUsers();
+            adminPanel.classList.remove("hidden");
+        } else if(user.role==="teacher"){
+            teacherPanel.classList.remove("hidden");
+        } else if(user.role==="classRep"){
+            loadClassRep();
+            classRepPanel.classList.remove("hidden");
+        } else if(user.role==="student"){
+            studentPanel.classList.remove("hidden");
+            loadStudent(username);
+        }
+    } else {
+        msg.innerText="Погрешни податоци!";
+    }
+}
+
+// Админ функција
+function loadUsers(){
+    let table = usersTable;
+    table.innerHTML="<tr><th>Корисничко име</th><th>Улога</th><th>Оддел</th><th>Училиште</th><th>Бриши</th></tr>";
+    for(let key in localStorage){
+        if(key.startsWith("user_")){
+            let u = JSON.parse(localStorage.getItem(key));
+            let row = table.insertRow();
+            row.insertCell(0).innerText = u.username;
+            row.insertCell(1).innerText = u.role;
+            row.insertCell(2).innerText = u.className||"";
+            row.insertCell(3).innerText = u.school;
+            let btn = document.createElement("button");
+            btn.innerText="Бриши";
+            btn.onclick=function(){ 
+                localStorage.removeItem(key); 
+                localStorage.removeItem("grades_"+u.username);
+                loadUsers(); 
+            };
+            row.insertCell(4).appendChild(btn);
+        }
+    }
+}
+
+// Наставник внесува оценки и изостаноци
+function addGrade(){
+    let student = studentName.value.trim();
+    let grades = JSON.parse(localStorage.getItem("grades_"+student))||[];
+    grades.push({subject:subject.value, grade:parseInt(grade.value), absence:parseInt(absence.value)});
+    localStorage.setItem("grades_"+student, JSON.stringify(grades));
+    alert("Внесено успешно!");
+}
+
+// Претседател внесува изостаноци
+function addAbsenceByRep(){
+    let student = classRepStudent.value.trim();
+    let studentData = JSON.parse(localStorage.getItem("user_"+student));
+    if(!studentData){
+        alert("Ученикот не постои!");
+        return;
+    }
+    if(studentData.className !== currentUser.className){
+        alert("Можете да внесувате само за вашиот оддел!");
+        return;
+    }
+    let grades = JSON.parse(localStorage.getItem("grades_"+student))||[];
+    grades.push({subject:"", grade:"", absence:parseInt(classRepAbsence.value)});
+    localStorage.setItem("grades_"+student, JSON.stringify(grades));
+    alert("Изостаноците се внесени!");
+    loadClassRep();
+}
+
+// Ученици гледаат свои оценки
+function loadStudent(username){
+    let grades = JSON.parse(localStorage.getItem("grades_"+username))||[];
+    let table = studentTable;
+    table.innerHTML="<tr><th>Предмет</th><th>Оценка</th><th>Изостаноци</th></tr>";
+    let sum=0,count=0;
+    grades.forEach(g=>{
+        let row = table.insertRow();
+        row.insertCell(0).innerText = g.subject;
+        row.insertCell(1).innerText = g.grade;
+        row.insertCell(2).innerText = g.absence;
+        if(g.grade) { sum+=g.grade; count++; }
+    });
+    if(count>0) average.innerText="Просек: "+(sum/count).toFixed(2);
+}
+
+// Претседател гледа сите ученици од својот оддел
+function loadClassRep(){
+    let table = classRepTable;
+    table.innerHTML="<tr><th>Корисничко име</th><th>Предмет</th><th>Оценка</th><th>Изостаноци</th></tr>";
+    for(let key in localStorage){
+        if(key.startsWith("user_")){
+            let u = JSON.parse(localStorage.getItem(key));
+            if(u.className === currentUser.className && u.role==="student"){
+                let grades = JSON.parse(localStorage.getItem("grades_"+u.username))||[];
+                grades.forEach(g=>{
+                    let row = table.insertRow();
+                    row.insertCell(0).innerText = u.username;
+                    row.insertCell(1).innerText = g.subject;
+                    row.insertCell(2).innerText = g.grade;
+                    row.insertCell(3).innerText = g.absence;
+                });
+            }
+        }
+    }
+}
+
+// Одјавување
+function logout(){
+    location.reload();
+}
+</script>
+
+</body>
+</html>
